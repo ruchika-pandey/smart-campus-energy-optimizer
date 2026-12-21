@@ -34,7 +34,7 @@ class DriftDetector:
             return pd.read_csv(path)
         else:
             print(f"[WARN] Data file {path} not found. Using synthetic data.")
-            np.random.seed(43)  # Different seed for variation
+            np.random.seed(43)  
             n = 500
             return pd.DataFrame({
                 'hour_of_day': np.random.randint(0, 24, n),

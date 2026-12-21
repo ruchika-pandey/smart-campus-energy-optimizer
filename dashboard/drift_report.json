@@ -1,0 +1,29 @@
+{
+  "drift_detected": false,
+  "details": {
+    "temperature": {
+      "ref_mean": 20.176,
+      "cur_mean": 20.0,
+      "relative_change": 0.009,
+      "drift_detected": false
+    },
+    "occupancy": {
+      "ref_mean": 0.282,
+      "cur_mean": 0.28,
+      "relative_change": 0.004,
+      "drift_detected": false
+    },
+    "hour_of_day": {
+      "ref_mean": 11.643,
+      "cur_mean": 11.5,
+      "relative_change": 0.012,
+      "drift_detected": false
+    },
+    "target": {
+      "ref_mean": 84.381,
+      "cur_mean": 83.005,
+      "relative_change": 0.016,
+      "drift_detected": false
+    }
+  }
+}

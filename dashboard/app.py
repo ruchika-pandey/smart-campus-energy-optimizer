@@ -7,10 +7,17 @@ from datetime import datetime
 import os
 import json
 import mlflow
+import sys
+import torch
+
+# Add project root to path for Digital Twin imports
+sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from models.multi_horizon_lstm import MultiHorizonLSTM
 
 PUMA_RED = "#e41e26"
 WHITE = "#ffffff"
 GRAY = "#888888"
+
 # ==================== PAGE CONFIGURATION ====================
 st.set_page_config(
     page_title="⚡ Smart Campus Energy Optimizer",
@@ -21,154 +28,36 @@ st.set_page_config(
 # ==================== CUSTOM CSS – DARK THEME ====================
 st.markdown("""
 <style>
-
-/* FONT */
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
-
-html, body, [class*="css"] {
-    font-family: 'Inter', sans-serif;
-}
-
-/* MAIN BACKGROUND */
-.stApp {
-    background-color: #000000;
-}
-
-/* SIDEBAR */
-[data-testid="stSidebar"] {
-    background-color: #0a0a0a;
-    border-right: 1px solid #1a1a1a;
-}
-
-/* HEADINGS */
-h1 {
-    color: #ffffff;
-    font-weight: 900;
-    font-size: 2.8rem;
-    letter-spacing: -1px;
-}
-
-h2 {
-    color: #ffffff;
-    font-weight: 700;
-    font-size: 1.8rem;
-    border-bottom: 1px solid #222;
-    padding-bottom: 10px;
-}
-
-h3 {
-    color: #e0e0e0;
-    font-weight: 600;
-}
-
-/* TEXT */
-p, label, span {
-    color: #cfcfcf;
-}
-
-/* METRIC CARDS */
-div[data-testid="stMetric"] {
-    background: #0f0f0f;
-    border: 1px solid #1f1f1f;
-    border-radius: 16px;
-    padding: 24px;
-    transition: all 0.25s ease;
-}
-
-div[data-testid="stMetric"]:hover {
-    border: 1px solid #e41e26;
-    transform: translateY(-4px);
-}
-
-div[data-testid="stMetricValue"] {
-    color: #ffffff;
-    font-weight: 700;
-    font-size: 2rem;
-}
-
-/* BUTTONS */
-.stButton > button {
-    background-color: #e41e26;
-    color: white;
-    border: none;
-    border-radius: 10px;
-    font-weight: 600;
-    padding: 10px 26px;
-    transition: 0.2s ease;
-}
-
-.stButton > button:hover {
-    background-color: #ff2c35;
-}
-
-/* SELECT BOX */
-.stSelectbox div {
-    background-color: #0f0f0f;
-    color: white;
-    border: 1px solid #222;
-    border-radius: 8px;
-}
-
-/* RADIO */
-.stRadio > div {
-    background: #0f0f0f;
-    padding: 12px;
-    border-radius: 12px;
-    border: 1px solid #1a1a1a;
-}
-
-/* SLIDER */
-.stSlider > div {
-    color: white;
-}
-
-/* DATAFRAME */
-.stDataFrame {
-    background-color: #0f0f0f;
-    border-radius: 16px;
-    border: 1px solid #222;
-}
-
-/* EXPANDER */
-.streamlit-expanderHeader {
-    background-color: #0f0f0f;
-    border-radius: 10px;
-    border: 1px solid #1f1f1f;
-}
-
-/* SECTION CONTAINER */
-.section-container {
-    background: #0f0f0f;
-    border: 1px solid #1f1f1f;
-    padding: 30px;
-    border-radius: 18px;
-    margin-bottom: 25px;
-}
-
-/* FOOTER */
-.footer {
-    border-top: 1px solid #222;
-    padding: 20px;
-    color: #777;
-}
-
-/* SCROLLBAR */
-::-webkit-scrollbar {
-    width: 8px;
-}
-::-webkit-scrollbar-thumb {
-    background: #e41e26;
-    border-radius: 10px;
-}
-
+html, body, [class*="css"] { font-family: 'Inter', sans-serif; }
+.stApp { background-color: #000000; }
+[data-testid="stSidebar"] { background-color: #0a0a0a; border-right: 1px solid #1a1a1a; }
+h1 { color: #ffffff; font-weight: 900; font-size: 2.8rem; letter-spacing: -1px; }
+h2 { color: #ffffff; font-weight: 700; font-size: 1.8rem; border-bottom: 1px solid #222; padding-bottom: 10px; }
+h3 { color: #e0e0e0; font-weight: 600; }
+p, label, span { color: #cfcfcf; }
+div[data-testid="stMetric"] { background: #0f0f0f; border: 1px solid #1f1f1f; border-radius: 16px; padding: 24px; transition: all 0.25s ease; }
+div[data-testid="stMetric"]:hover { border: 1px solid #e41e26; transform: translateY(-4px); }
+div[data-testid="stMetricValue"] { color: #ffffff; font-weight: 700; font-size: 2rem; }
+.stButton > button { background-color: #e41e26; color: white; border: none; border-radius: 10px; font-weight: 600; padding: 10px 26px; transition: 0.2s ease; }
+.stButton > button:hover { background-color: #ff2c35; }
+.stSelectbox div { background-color: #0f0f0f; color: white; border: 1px solid #222; border-radius: 8px; }
+.stRadio > div { background: #0f0f0f; padding: 12px; border-radius: 12px; border: 1px solid #1a1a1a; }
+.stSlider > div { color: white; }
+.stDataFrame { background-color: #0f0f0f; border-radius: 16px; border: 1px solid #222; }
+.streamlit-expanderHeader { background-color: #0f0f0f; border-radius: 10px; border: 1px solid #1f1f1f; }
+.section-container { background: #0f0f0f; border: 1px solid #1f1f1f; padding: 30px; border-radius: 18px; margin-bottom: 25px; }
+.footer { border-top: 1px solid #222; padding: 20px; color: #777; }
+::-webkit-scrollbar { width: 8px; }
+::-webkit-scrollbar-thumb { background: #e41e26; border-radius: 10px; }
 </style>
 """, unsafe_allow_html=True)
 
 # ==================== HELPER FUNCTIONS ====================
 
 def get_drift_status():
-    """Read drift report and return status message and CSS class."""
-    report_path = 'drift_report.json'
+    parent_dir = os.path.dirname(os.path.dirname(__file__))
+    report_path = os.path.join(parent_dir, 'drift_report.json')
     if not os.path.exists(report_path):
         return None, "⚠️ No drift report available. Run drift detection first.", "drift-info"
     try:
@@ -185,10 +74,8 @@ def get_drift_status():
     except Exception as e:
         return None, f"⚠️ Error reading drift report: {e}", "drift-warning"
 
-
 @st.cache_resource
 def load_production_model():
-    """Load the production model from MLflow."""
     try:
         mlflow.set_tracking_uri("http://localhost:5000")
         model = mlflow.pyfunc.load_model("models:/EnergyPredictor1/Production")
@@ -196,47 +83,34 @@ def load_production_model():
     except Exception:
         return None
 
+@st.cache_resource
+def load_lstm_model():
+    """Load the Multi-Horizon LSTM model for the dashboard."""
+    try:
+        model = MultiHorizonLSTM(input_size=1, hidden_size=64, num_layers=2, output_size=4)
+        model.load_state_dict(torch.load("models/saved/multi_horizon_lstm.pth", map_location=torch.device('cpu')))
+        model.eval()
+        return model
+    except Exception as e:
+        return None
 
 def simulate_fallback(building, hour, temp, occupancy, weekend, event):
-    """Fallback prediction when ML model is unavailable."""
     base = 100 + hour * 8
-    factors = {
-        'Library': 1.2,
-        'Computer Lab': 1.5,
-        'Classroom': 1.0,
-        'Hostel': 0.8,
-        'Auditorium': 1.8
-    }
+    factors = {'Library': 1.2, 'Computer Lab': 1.5, 'Classroom': 1.0, 'Hostel': 0.8, 'Auditorium': 1.8}
     base *= factors.get(building, 1.0)
-    if temp > 28:
-        base *= 1.3
-    if occupancy > 0.7:
-        base *= 1.2
-    if event:
-        base *= 1.4
-    if weekend:
-        base *= 0.7
+    if temp > 28: base *= 1.3
+    if occupancy > 0.7: base *= 1.2
+    if event: base *= 1.4
+    if weekend: base *= 0.7
     return round(base, 2)
 
-
 def predict_energy(building, hour, temp, occupancy, weekend, event):
-    """Predict energy consumption using ML model or fallback."""
     model = load_production_model()
     if model is not None:
-        features = pd.DataFrame([{
-            'hour_of_day': hour,
-            'temperature': temp,
-            'occupancy': occupancy
-        }])
+        features = pd.DataFrame([{'hour_of_day': hour, 'temperature': temp, 'occupancy': occupancy}])
         try:
             pred = model.predict(features)[0]
-            factors = {
-                'Library': 1.2,
-                'Computer Lab': 1.5,
-                'Classroom': 1.0,
-                'Hostel': 0.8,
-                'Auditorium': 1.8
-            }
+            factors = {'Library': 1.2, 'Computer Lab': 1.5, 'Classroom': 1.0, 'Hostel': 0.8, 'Auditorium': 1.8}
             pred *= factors.get(building, 1.0)
             return round(pred, 2)
         except Exception:
@@ -244,11 +118,13 @@ def predict_energy(building, hour, temp, occupancy, weekend, event):
     else:
         return simulate_fallback(building, hour, temp, occupancy, weekend, event)
 
-
 @st.cache_data
 def load_datasets():
-    """Load all available datasets from the raw data folder."""
     files = {
+        "DPU-ALDOSKI V2 (2026)": "data/raw/DPU-ALDOSKI V2.csv",
+        "MITS Campus (2025)": "data/raw/MITS_University_smart_campus_dataset.csv",
+        "Madrid Building A (2019)": "data/raw/edificio_A_pro_power_2019.csv",
+        "GSTU With Weather (2025)": "data/raw/GSTU_Data_Final_With_Weather.csv",
         "Research Campus Energy": "data/raw/research_based_campus_energy.csv",
         "OpenEI Building Energy": "data/raw/openei_building_energy.csv",
         "UCI Appliance Energy": "data/raw/uci_energy_data.csv",
@@ -258,11 +134,54 @@ def load_datasets():
     for name, path in files.items():
         if os.path.exists(path):
             try:
-                datasets[name] = pd.read_csv(path)
-            except Exception:
-                pass  # ignore files that can't be read
+                if path.endswith('.csv'):
+                    datasets[name] = pd.read_csv(path)
+                elif path.endswith('.xlsx'):
+                    datasets[name] = pd.read_excel(path)
+            except Exception as e:
+                print(f"Error loading {name}: {e}")
     return datasets
 
+# ==================== DIGITAL TWIN SIMULATOR FUNCTION ====================
+def run_digital_twin_simulation(building_name, outside_temp, setpoint, days, strategy):
+    from digital_twin.building_sim import BuildingSimulation
+    
+    building = BuildingSimulation(building_name)
+    building.outside_temperature = outside_temp
+    building.setpoint = setpoint
+    
+    def rule_based_policy(hour, temp, occ):
+        if occ > 0.3 and temp > 24: return 1
+        elif occ > 0.1 and temp > 26: return 2
+        else: return 0
+    
+    rl_model = None
+    if strategy == "RL Agent (PPO)":
+        try:
+            from stable_baselines3 import PPO
+            rl_model = PPO.load("models/ppo_energy_agent")
+        except Exception as e:
+            st.error(f"Could not load RL model: {e}. Ensure models/ppo_energy_agent.zip exists.")
+            return pd.DataFrame()
+
+    def rl_policy(hour, temp, occ):
+        obs = np.array([
+            temp, outside_temp, occ,
+            np.sin(2 * np.pi * hour / 24), np.cos(2 * np.pi * hour / 24), 0.0
+        ], dtype=np.float32)
+        action, _ = rl_model.predict(obs, deterministic=True)
+        return action[0] 
+    
+    all_results = []
+    for day in range(days):
+        if strategy == "Rule-Based":
+            results = building.simulate_day(rule_based_policy)
+        else:
+            results = building.simulate_day(rl_policy)
+        results['day'] = day + 1
+        all_results.append(results)
+    
+    return pd.concat(all_results)
 
 # ==================== MAIN APP ====================
 
@@ -272,7 +191,7 @@ st.markdown("""
 AI-Powered Energy Optimization Platform
 </p>
 """, unsafe_allow_html=True)
-# Load datasets
+
 datasets = load_datasets()
 
 # ==================== SIDEBAR ====================
@@ -289,7 +208,6 @@ with st.sidebar:
         </div>
         """, unsafe_allow_html=True)
 
-        # Date range filter if timestamp column exists
         if 'timestamp' in df.columns:
             df['timestamp'] = pd.to_datetime(df['timestamp'])
             min_d, max_d = df['timestamp'].min().date(), df['timestamp'].max().date()
@@ -300,7 +218,6 @@ with st.sidebar:
         st.error("❌ No datasets found.")
         st.stop()
 
-    # Drift status
     drift_detected, drift_msg, drift_class = get_drift_status()
     st.markdown(f'<div class="{drift_class}">{drift_msg}</div>', unsafe_allow_html=True)
 
@@ -308,22 +225,19 @@ with st.sidebar:
     mode = st.radio(
         "🔮 Analysis Mode",
         [
+            "📊 Multi-Horizon Forecast",  # NEW TAB
             "📈 Energy Patterns",
             "🏢 Building Comparison",
             "💰 Savings Analysis",
             "🌱 Environmental Impact",
-            "⚡ Live Prediction"
+            "⚡ Live Prediction",
+            "🧠 Digital Twin Simulator"
         ]
     )
 
 # ==================== UTILITY ====================
-# Identify energy-related columns
-energy_cols = [
-    c for c in df.columns
-    if 'energy' in c.lower() or 'kwh' in c.lower() or 'meter' in c.lower()
-]
+energy_cols = [c for c in df.columns if 'energy' in c.lower() or 'kwh' in c.lower() or 'meter' in c.lower()]
 if not energy_cols:
-    # Fallback: use first numeric column
     energy_cols = df.select_dtypes(include=[np.number]).columns[:1]
 
 # ==================== DATASET PREVIEW ====================
@@ -334,108 +248,117 @@ with st.expander("🔍 Dataset Preview", expanded=False):
     cols[1].metric("Columns", len(df.columns))
     cols[2].metric("Numeric Features", len(df.select_dtypes(include=[np.number]).columns))
 
-# ==================== MAIN CONTENT SECTIONS ====================
 
-if mode == "📈 Energy Patterns":
+# ==================== NEW: MULTI-HORIZON FORECAST ====================
+if mode == "📊 Multi-Horizon Forecast":
+    st.markdown("<h2>📊 Multi-Horizon Energy Forecast (LSTM)</h2>", unsafe_allow_html=True)
+    st.write("This tab uses our PyTorch LSTM model to predict energy for the next hour, day, week, and month simultaneously.")
+    
+    model = load_lstm_model()
+    
+    if model is None:
+        st.error("⚠️ LSTM Model not found. Please run `python -m models.train_multi_horizon` first.")
+    else:
+        st.markdown("### Input: Past 24 Hours")
+        st.write("Enter the last 24 hours of energy data (comma-separated). We will feed this into the LSTM.")
+        
+        default_input = ", ".join([str(round(50 + np.random.randn() * 10, 2)) for _ in range(24)])
+        user_input = st.text_area("Past 24 Hours Energy (kWh):", default_input, height=100)
+        
+        if st.button("🔮 Generate Multi-Horizon Forecast", type="primary"):
+            try:
+                past_energy = [float(x.strip()) for x in user_input.split(",")]
+                if len(past_energy) != 24:
+                    st.error("Please enter exactly 24 values.")
+                else:
+                    with st.spinner("Running LSTM Model..."):
+                        input_array = np.array(past_energy, dtype=np.float32).reshape(1, 24, 1)
+                        tensor_input = torch.tensor(input_array)
+                        
+                        with torch.no_grad():
+                            predictions = model(tensor_input).numpy().flatten()
+                            
+                        scaled_preds = predictions * 100 
+                        
+                        st.success("Forecast Generated!")
+                        c1, c2, c3, c4 = st.columns(4)
+                        c1.metric("Next Hour", f"{scaled_preds[0]:.1f} kWh")
+                        c2.metric("Next Day", f"{scaled_preds[1]:.1f} kWh")
+                        c3.metric("Next Week", f"{scaled_preds[2]:.1f} kWh")
+                        c4.metric("Next Month", f"{scaled_preds[3]:.1f} kWh")
+                        
+                        fig = go.Figure()
+                        
+                        fig.add_trace(go.Scatter(
+                            x=list(range(1, 25)), y=past_energy,
+                            mode='lines+markers', name='Past 24 Hours',
+                            line=dict(color='#888888', width=2)
+                        ))
+                        
+                        future_x = [25, 48, 192, 744] 
+                        future_labels = ["+1 Hour", "+1 Day", "+1 Week", "+1 Month"]
+                        
+                        fig.add_trace(go.Scatter(
+                            x=future_x, y=scaled_preds,
+                            mode='markers+text', name='Predictions',
+                            text=future_labels, textposition="top center",
+                            marker=dict(color=PUMA_RED, size=12, symbol='star')
+                        ))
+                        
+                        fig.update_layout(
+                            title="Energy Forecast Curve",
+                            xaxis_title="Time (Hours)",
+                            yaxis_title="Energy (kWh)",
+                            template="plotly_dark",
+                            paper_bgcolor="#000000",
+                            plot_bgcolor="#000000",
+                            font=dict(color="white", family="Inter")
+                        )
+                        
+                        st.plotly_chart(fig, use_container_width=True)
+                        
+            except ValueError:
+                st.error("Invalid input. Please ensure all 24 values are numbers separated by commas.")
+
+
+# ==================== EXISTING TABS ====================
+elif mode == "📈 Energy Patterns":
     st.markdown("<h2>📈 Energy Consumption Patterns</h2>", unsafe_allow_html=True)
-
     col1, col2 = st.columns(2)
-
     with col1:
         energy_col = st.selectbox("Energy Column", energy_cols, key="pat_eng")
-
-        # Daily pattern
         if 'hour_of_day' in df.columns or 'hour' in df.columns:
             hour_col = 'hour_of_day' if 'hour_of_day' in df.columns else 'hour'
             daily = df.groupby(hour_col)[energy_col].mean().reset_index()
-            fig = px.line(
-                daily,
-                x=hour_col,
-                y=energy_col,
-                title="Daily Pattern",
-                markers=True,
-                color_discrete_sequence=[PUMA_RED]
-            )
-            fig.update_layout(
-    template="plotly_dark",
-    paper_bgcolor="#000000",
-    plot_bgcolor="#000000",
-    font=dict(color="white", family="Inter"),
-    title_font=dict(size=20, color="white")
-)
+            fig = px.line(daily, x=hour_col, y=energy_col, title="Daily Pattern", markers=True, color_discrete_sequence=[PUMA_RED])
+            fig.update_layout(template="plotly_dark", paper_bgcolor="#000000", plot_bgcolor="#000000")
             st.plotly_chart(fig, use_container_width=True)
-
-        # Weekly pattern
         if 'day_of_week' in df.columns:
             weekly = df.groupby('day_of_week')[energy_col].mean().reset_index()
             days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
-            fig = px.bar(
-                weekly,
-                x='day_of_week',
-                y=energy_col,
-                title="Weekly Pattern",
-                color=energy_col,
-                color_continuous_scale='Blues'
-            )
+            fig = px.bar(weekly, x='day_of_week', y=energy_col, title="Weekly Pattern", color=energy_col, color_continuous_scale='Blues')
             fig.update_xaxes(ticktext=days, tickvals=list(range(7)))
-            fig.update_layout(
-    template="plotly_dark",
-    paper_bgcolor="#000000",
-    plot_bgcolor="#000000",
-    font=dict(color="white", family="Inter"),
-    title_font=dict(size=20, color="white")
-)
-
+            fig.update_layout(template="plotly_dark", paper_bgcolor="#000000", plot_bgcolor="#000000")
+            st.plotly_chart(fig, use_container_width=True)
     with col2:
-        fig = px.histogram(
-            df,
-            x=energy_cols[0],
-            title="Energy Distribution",
-            nbins=50,
-            color_discrete_sequence=[PUMA_RED]
-        )
-        fig.update_layout(
-    template="plotly_dark",
-    paper_bgcolor="#000000",
-    plot_bgcolor="#000000",
-    font=dict(color="white", family="Inter"),
-    title_font=dict(size=20, color="white")
-)
+        fig = px.histogram(df, x=energy_cols[0], title="Energy Distribution", nbins=50, color_discrete_sequence=[PUMA_RED])
+        fig.update_layout(template="plotly_dark", paper_bgcolor="#000000", plot_bgcolor="#000000")
         st.plotly_chart(fig, use_container_width=True)
         st.dataframe(df[energy_cols[0]].describe().round(2), use_container_width=True)
 
 elif mode == "🏢 Building Comparison":
     st.markdown("<h2>🏢 Building Energy Comparison</h2>", unsafe_allow_html=True)
-
     building_cols = [c for c in df.columns if 'building' in c.lower() or 'site' in c.lower()]
     if building_cols and energy_cols:
         col1, col2 = st.columns(2)
-
         with col1:
             building_col = st.selectbox("Building Column", building_cols)
             energy_col = st.selectbox("Energy Column", energy_cols, key="build_eng")
-
             stats = df.groupby(building_col)[energy_col].agg(['mean', 'std', 'count']).round(2)
             stats = stats.sort_values('mean', ascending=False)
-
-            fig = px.bar(
-                stats.reset_index(),
-                x=building_col,
-                y='mean',
-                error_y='std',
-                title="Average Energy by Building",
-                color='mean',
-                color_continuous_scale='Viridis'
-            )
-            fig.update_layout(
-    template="plotly_dark",
-    paper_bgcolor="#000000",
-    plot_bgcolor="#000000",
-    font=dict(color="white", family="Inter"),
-    title_font=dict(size=20, color="white")
-)
+            fig = px.bar(stats.reset_index(), x=building_col, y='mean', error_y='std', title="Average Energy by Building", color='mean', color_continuous_scale='Viridis')
+            fig.update_layout(template="plotly_dark", paper_bgcolor="#000000", plot_bgcolor="#000000")
             st.plotly_chart(fig, use_container_width=True)
-
         with col2:
             st.dataframe(stats.head(10), use_container_width=True)
             avg = df[energy_col].mean()
@@ -446,7 +369,6 @@ elif mode == "🏢 Building Comparison":
 
 elif mode == "💰 Savings Analysis":
     st.markdown("<h2>💰 Cost & Savings Analysis</h2>", unsafe_allow_html=True)
-
     if len(energy_cols) > 0:
         energy_col = energy_cols[0]
         avg = df[energy_col].mean()
@@ -473,35 +395,15 @@ elif mode == "💰 Savings Analysis":
         st.dataframe(data, use_container_width=True)
 
         fig = go.Figure()
-        fig.add_trace(go.Bar(
-            name='Current',
-            x=['Usage'],
-            y=[current],
-            marker_color='#e07b7b',
-            text=[f"{current:.1f}"]
-        ))
-        fig.add_trace(go.Bar(
-            name='Optimized',
-            x=['Usage'],
-            y=[optimized],
-            marker_color='#4f9cf7',
-            text=[f"{optimized:.1f}"]
-        ))
-        fig.update_layout(
-    template="plotly_dark",
-    paper_bgcolor="#000000",
-    plot_bgcolor="#000000",
-    font=dict(color="white", family="Inter"),
-    title_font=dict(size=20, color="white")
-)
-        
+        fig.add_trace(go.Bar(name='Current', x=['Usage'], y=[current], marker_color='#e07b7b', text=[f"{current:.1f}"]))
+        fig.add_trace(go.Bar(name='Optimized', x=['Usage'], y=[optimized], marker_color='#4f9cf7', text=[f"{optimized:.1f}"]))
+        fig.update_layout(template="plotly_dark", paper_bgcolor="#000000", plot_bgcolor="#000000")
         st.plotly_chart(fig, use_container_width=True)
     else:
         st.warning("No energy column.")
 
 elif mode == "🌱 Environmental Impact":
     st.markdown("<h2>🌱 Environmental Impact</h2>", unsafe_allow_html=True)
-
     if energy_cols:
         energy_col = energy_cols[0]
         total = df[energy_col].sum()
@@ -515,29 +417,12 @@ elif mode == "🌱 Environmental Impact":
         cols[2].metric("Trees Needed", f"{trees:.0f}")
         cols[3].metric("Car Equivalent", f"{cars:.1f} years")
 
-        env_df = pd.DataFrame({
-            'Scenario': ['Current', 'With 15% Optimization'],
-            'CO₂ (tons)': [co2_total / 1000, co2_total * 0.85 / 1000]
-        })
-        fig = px.bar(
-            env_df,
-            x='Scenario',
-            y='CO₂ (tons)',
-            text='CO₂ (tons)',
-            color='Scenario',
-            color_discrete_sequence=[PUMA_RED]
-        )
+        env_df = pd.DataFrame({'Scenario': ['Current', 'With 15% Optimization'], 'CO₂ (tons)': [co2_total / 1000, co2_total * 0.85 / 1000]})
+        fig = px.bar(env_df, x='Scenario', y='CO₂ (tons)', text='CO₂ (tons)', color='Scenario', color_discrete_sequence=[PUMA_RED])
         fig.update_traces(texttemplate='%{text:.1f}', textposition='outside')
-        fig.update_layout(
-    template="plotly_dark",
-    paper_bgcolor="#000000",
-    plot_bgcolor="#000000",
-    font=dict(color="white", family="Inter"),
-    title_font=dict(size=20, color="white")
-)
+        fig.update_layout(template="plotly_dark", paper_bgcolor="#000000", plot_bgcolor="#000000")
         st.plotly_chart(fig, use_container_width=True)
 
-        # Show research citations if available
         if os.path.exists("data/raw/research_citations.csv"):
             with st.expander("📚 Research Basis"):
                 citations = pd.read_csv("data/raw/research_citations.csv")
@@ -550,27 +435,40 @@ elif mode == "⚡ Live Prediction":
     st.markdown("<h2>⚡ Live Energy Prediction</h2>", unsafe_allow_html=True)
 
     col1, col2 = st.columns(2)
-
     with col1:
-        building = st.selectbox(
-            "Building",
-            ["Library", "Computer Lab", "Classroom", "Hostel", "Auditorium"]
-        )
+        building = st.selectbox("Building", ["Library", "Computer Lab", "Classroom", "Hostel", "Auditorium"])
         hour = st.slider("Hour", 0, 23, 14)
         temp = st.slider("Temperature (°C)", 0, 45, 32)
-
     with col2:
         occ = st.slider("Occupancy %", 0, 100, 75) / 100
         weekend = st.checkbox("Weekend")
         event = st.checkbox("Special Event")
 
     if st.button("🔮 Predict Energy", type="primary"):
-        with st.spinner("Calculating..."):
-            pred = predict_energy(building, hour, temp, occ, weekend, event)
-            opt = pred * 0.85
-            saved = pred - opt
-            cost = saved * 8
-            co2 = saved * 0.82
+        with st.spinner("Calling FastAPI Backend..."):
+            import requests
+            api_url = "http://localhost:8000/predict"
+            payload = {"building": building, "hour": hour, "temperature": temp, "occupancy": occ, "weekend": weekend, "event": event}
+            
+            try:
+                response = requests.post(api_url, json=payload)
+                if response.status_code == 200:
+                    data = response.json()
+                    pred = data['predicted_energy']
+                    opt = data['optimized_energy']
+                    saved = data['savings_kwh']
+                    cost = data['savings_cost']
+                    co2 = data['co2_reduction']
+                else:
+                    st.error(f"API Error: {response.text}")
+                    st.stop()
+            except Exception as e:
+                st.warning(f"Could not reach FastAPI. Using local fallback.")
+                pred = predict_energy(building, hour, temp, occ, weekend, event)
+                opt = pred * 0.85
+                saved = pred - opt
+                cost = saved * 8
+                co2 = saved * 0.82
 
             cols = st.columns(4)
             cols[0].metric("Predicted", f"{pred:.1f} kWh")
@@ -581,30 +479,106 @@ elif mode == "⚡ Live Prediction":
             fig = go.Figure(go.Indicator(
                 mode="gauge+number",
                 value=pred,
-                title={'text': "Predicted Energy (kWh)"},
+                title={"text": "Predicted Energy (kWh)"},
                 domain={'x': [0, 1], 'y': [0, 1]},
                 gauge={
-                    'axis': {'range': [0, pred * 1.5]},
-                    'bar': {'color': '#4f9cf7'},
-                    'steps': [
-                        {'range': [0, opt], 'color': '#2e6b4e'},
-                        {'range': [opt, pred], 'color': '#a55e5e'}
-                    ],
-                    'threshold': {
-                        'line': {'color': 'white', 'width': 4},
-                        'thickness': 0.75,
-                        'value': pred
-                    }
+                    'axis': {'range': [0, max(100, pred * 1.5)]},
+                    'bar': {'color': PUMA_RED},
+                    'steps': [{'range': [0, opt], 'color': '#2e6b4e'}, {'range': [opt, pred], 'color': '#a55e5e'}],
+                    'threshold': {'line': {'color': 'white', 'width': 4}, 'thickness': 0.75, 'value': pred}
                 }
             ))
-            fig.update_layout(
-    template="plotly_dark",
-    paper_bgcolor="#000000",
-    plot_bgcolor="#000000",
-    font=dict(color="white", family="Inter"),
-    title_font=dict(size=20, color="white")
-)
+            fig.update_layout(height=420, paper_bgcolor="#000000", font=dict(color="white", family="Inter", size=14), margin=dict(l=40, r=40, t=70, b=40))
             st.plotly_chart(fig, use_container_width=True)
+
+elif mode == "🧠 Digital Twin Simulator":
+    st.markdown("<h2>🧠 Digital Twin Simulator</h2>", unsafe_allow_html=True)
+    
+    col1, col2 = st.columns(2)
+    with col1:
+        building_name = st.selectbox("🏢 Building", ["Library", "Computer Lab", "Classroom", "Hostel", "Auditorium"])
+        outside_temp = st.slider("🌡️ Outside Temperature (°C)", 10, 45, 28)
+        setpoint = st.slider("🎯 Desired Temperature (°C)", 20, 28, 24)
+        days_to_simulate = st.slider("📅 Days to Simulate", 1, 7, 1)
+    
+    with col2:
+        st.markdown("### 🎮 Control Strategy")
+        strategy = st.radio("Select Strategy", ["Rule-Based", "RL Agent (PPO)"], index=0)
+        st.markdown("---")
+        st.markdown("**💡 About the Digital Twin:**")
+        st.markdown("""
+        This is a virtual replica of a campus building that simulates:
+        - Energy consumption (kWh)
+        - Electricity cost (₹)
+        - Temperature changes
+        - Occupancy patterns
+        - Peak/off-peak tariff effects
+        """)
+        run_simulation = st.button("▶️ Run Simulation", type="primary", use_container_width=True)
+    
+    if run_simulation:
+        with st.spinner("🔄 Simulating the Digital Twin..."):
+            try:
+                df_sim = run_digital_twin_simulation(building_name, outside_temp, setpoint, days_to_simulate, strategy)
+                total_energy = df_sim['energy_consumption'].sum()
+                total_cost = df_sim['cost'].sum()
+                avg_temp = df_sim['temperature'].mean()
+                peak_energy = df_sim['energy_consumption'].max()
+                peak_hour = df_sim[df_sim['energy_consumption'] == peak_energy]['hour'].iloc[0]
+                
+                st.markdown("### 📊 Simulation Results")
+                col_a, col_b, col_c, col_d = st.columns(4)
+                col_a.metric("⚡ Total Energy", f"{total_energy:.1f} kWh")
+                col_b.metric("💰 Total Cost", f"₹{total_cost:.2f}")
+                col_c.metric("🌡️ Avg Temperature", f"{avg_temp:.1f}°C")
+                col_d.metric("📈 Peak Energy", f"{peak_energy:.1f} kWh at {int(peak_hour)}:00")
+                
+                fig = px.line(df_sim, x=df_sim.index, y='energy_consumption', title=f"Energy Consumption - {building_name} ({days_to_simulate} day(s))", color_discrete_sequence=[PUMA_RED])
+                fig.update_layout(template="plotly_dark", paper_bgcolor="#000000", plot_bgcolor="#000000")
+                st.plotly_chart(fig, use_container_width=True)
+                
+                fig2 = px.line(df_sim, x=df_sim.index, y='temperature', title=f"Temperature - {building_name}", color_discrete_sequence=['#4f9cf7'])
+                fig2.update_layout(template="plotly_dark", paper_bgcolor="#000000", plot_bgcolor="#000000")
+                st.plotly_chart(fig2, use_container_width=True)
+                
+                peak_data = df_sim[df_sim['is_peak'] == True]
+                off_peak_data = df_sim[df_sim['is_peak'] == False]
+                
+                if len(peak_data) > 0:
+                    st.markdown("### ⚡ Peak vs Off-Peak Analysis")
+                    col_e, col_f, col_g = st.columns(3)
+                    col_e.metric("🔴 Peak Energy", f"{peak_data['energy_consumption'].sum():.1f} kWh")
+                    col_f.metric("🟢 Off-Peak Energy", f"{off_peak_data['energy_consumption'].sum():.1f} kWh")
+                    col_g.metric("💰 Peak Cost", f"₹{peak_data['cost'].sum():.2f}")
+                    
+                    fig4 = px.bar(
+                        x=['Peak Hours', 'Off-Peak Hours'],
+                        y=[peak_data['energy_consumption'].sum(), off_peak_data['energy_consumption'].sum()],
+                        title="Energy Consumption: Peak vs Off-Peak",
+                        color=['#e41e26', '#4f9cf7'],
+                        labels={'x': 'Time', 'y': 'Energy (kWh)'}
+                    )
+                    fig4.update_layout(template="plotly_dark", paper_bgcolor="#000000", plot_bgcolor="#000000", showlegend=False)
+                    st.plotly_chart(fig4, use_container_width=True)
+                
+                st.markdown("### 💡 Potential Savings")
+                optimized_energy = total_energy * 0.85
+                optimized_cost = total_cost * 0.85
+                
+                col_h, col_i, col_j = st.columns(3)
+                col_h.metric("📉 Current Energy", f"{total_energy:.1f} kWh")
+                col_i.metric("✅ Optimized Energy", f"{optimized_energy:.1f} kWh", delta=f"-{(total_energy - optimized_energy):.1f} kWh")
+                col_j.metric("💰 Optimized Cost", f"₹{optimized_cost:.2f}", delta=f"-₹{(total_cost - optimized_cost):.2f}")
+                
+                st.info(f"""
+                💡 **Recommendation:** 
+                Based on the simulation, you could save approximately **₹{(total_cost - optimized_cost):.2f}** by implementing 
+                pre-cooling strategies and shifting 15% of energy consumption to off-peak hours.
+                """)
+                
+            except Exception as e:
+                st.error(f"❌ Error running simulation: {e}")
+                st.info("💡 Make sure you have created the `digital_twin/building_sim.py` file.")
 
 # ==================== FOOTER ====================
 st.markdown("""
